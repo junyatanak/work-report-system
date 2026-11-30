@@ -65,3 +65,22 @@ BEGIN
 
     THROW 50002, 'WorkClass name(s) not found in the master. Rolled back.', 1;
 END;
+
+-- Capture only the rows inserted by this script
+CREATE TABLE #NewProducts (
+    Id INT NOT NULL,
+    ProductCode NVARCHAR(100) NOT NULL,
+    Name NVARCHAR(100) NOT NULL,
+    WorkClassId INT NOT NULL
+);
+
+-- Insert Products (skip ProductCodes that already exist)
+INSERT INTO Products (ProductCode, Name, WorkClassId)
+OUTPUT INSERTED.Id, INSERTED.ProductCode, INSERTED.Name, INSERTED.WorkClassId
+    INTO #NewProducts (Id, ProductCode, Name, WorkClassId)
+SELECT s.ProductCode, s.Name, wc.Id
+FROM #Src s
+JOIN WorkClasses wc ON wc.Name = s.WorkClassName
+WHERE NOT EXISTS (SELECT 1 FROM Products p WHERE p.ProductCode = s.ProductCode);
+
+-- Check 3: Products added by this run
