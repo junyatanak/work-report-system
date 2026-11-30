@@ -84,3 +84,19 @@ JOIN WorkClasses wc ON wc.Name = s.WorkClassName
 WHERE NOT EXISTS (SELECT 1 FROM Products p WHERE p.ProductCode = s.ProductCode);
 
 -- Check 3: Products added by this run
+SELECT n.Id, n.ProductCode, n.Name, wc.Name AS WorkClass
+FROM #NewProducts n
+JOIN WorkClasses wc ON wc.Id = n.WorkClassId
+ORDER BY n.ProductCode;
+
+-- Check 4: Excel rows skipped because the ProductCode already existed
+SELECT s.ProductCode, s.Name AS ExcelName, p.Name AS ExistingName,
+        s.WorkClassName AS ExcelWorkClass, wc.Name AS ExistingWorkClass
+FROM #Src s
+JOIN Products p ON p.ProductCode = s.ProductCode
+JOIN WorkClasses wc ON wc.Id = p.WorkClassId
+WHERE NOT EXISTS (SELECT 1 FROM #NewProducts n WHERE n.ProductCode = p.ProductCode)
+ORDER BY s.ProductCode; 
+
+-- Run with ROLLBACK first. Change to COMMIT only after checking the results.
+ROLLBACK;
