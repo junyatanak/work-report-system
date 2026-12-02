@@ -63,3 +63,17 @@ SELECT s.WorkerNumber, s.Name
 FROM #Src s
 WHERE NOT EXISTS (SELECT 1 FROM Workers w WHERE w.WorkerNumber = s.WorkerNumber);
 
+-- Check 2: Workers added by this run
+SELECT Id, WorkerNumber, Name
+FROM #NewWorkers
+ORDER BY WorkerNumber;
+
+-- Check 3: Excel rows skipped because the WorkerNumber already existed
+SELECT s.WorkerNumber, s.Name AS ExcelName, w.Name AS ExistingName
+FROM #Src s
+JOIN Workers w ON w.WorkerNumber = s.WorkerNumber
+WHERE NOT EXISTS (SELECT 1 FROM #NewWorkers n WHERE n.WorkerNumber = s.WorkerNumber)
+ORDER BY s.WorkerNumber;
+
+-- Run with ROLLBACK first. Change to COMMIT only after checking the results.
+ROLLBACK;
