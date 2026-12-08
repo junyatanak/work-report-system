@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,9 @@ namespace DailyWorkReport.Controllers
     public class StandardWorkTimesController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private const int MaxImportFileBytes = 5 * 1024 * 1024;
+        private const int MaxErrorsToShow = 20;
+        private static readonly string[] ExcelHeaders = { "WorkClass", "Process", "WorkPattern", "PcsPerHour" };
 
         public StandardWorkTimesController(ApplicationDbContext context)
         {
