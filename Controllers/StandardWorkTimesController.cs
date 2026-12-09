@@ -242,6 +242,49 @@ namespace DailyWorkReport.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        [HttpGet]
+        public async Task<IActionResult> ExportExcel()
+        {
+            var rows = await _context.StandardWorkTimes
+                .AsNoTracking()
+                .OrderBy(x => x.WorkClass.Name)
+                .ThenBy(x => x.Process.Name)
+                .ThenBy(x => x.WorkPattern.Name)
+                .Select(x => new
+                {
+                    WorkClassName = x.WorkClass.Name,
+                    ProcessName = x.Process.Name,
+                    WorkPatternName = x.WorkPattern.Name,
+                    x.StandardCycleSeconds
+                })
+                .ToListAsync();
+
+                using var workbook = new XLWorkbook();
+                var ws = workbook.Worksheets.Add("StandardWorkTimes");
+
+                for (var i = 0; i < ExcelHeaders.Length; i++)
+                {
+                    ws.Cell(1, i + 1).Value = ExcelHeaders[i];
+                }
+                ws.Row(1).Style.Font.Bold = true;
+
+                var r = 2;
+                foreach (var row in rows)
+                {
+                    ws.Cell(r, 1).Value = row.WorkClassName;
+                    ws.Cell(r, 2).Value = row.ProcessName;
+                    ws.Cell(r, 3).Value = row.WorkPatternName;
+
+                    var pcsPerHour = StandardWorkTimeConverter.ToPcsPerHour(row.StandardCycleSeconds);
+                    if (pcsPerHour.HasValue)
+                    {
+                        ws.Cell(r, 4).Value = pcsPerHour.Value;
+                    }
+
+                    r++;
+                }
+        }
+
         private bool StandardWorkTimeExists(int id)
         {
             return _context.StandardWorkTimes.Any(e => e.Id == id);
