@@ -283,6 +283,32 @@ namespace DailyWorkReport.Controllers
 
                     r++;
                 }
+
+                ws.Column(4).Style.NumberFormat.Format = "0.00";
+                ws.SheetView.FreezeRows(1);
+                ws.RangeUsed()?.SetAutoFilter();
+                ws.Columns().AdjustToContents();
+
+                using var stream = new MemotyStream();
+                workbook.SaveAs(stream);
+
+                return File(
+                    stream.ToArray(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"StandardWorkTimes_{DateTime.Now:yyyyMMdd}.xlsx");    
+
+        }
+
+        [HttpGet]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportExcel(IFormFile? file)
+        {
+            if (file is null || file.Length == 0)
+            {
+                TempData["ImportErrors"] = new[] { "Please select an Excel file." };
+                return RedirectToAction(nameof(Index));
+            }
+            
         }
 
         private bool StandardWorkTimeExists(int id)
