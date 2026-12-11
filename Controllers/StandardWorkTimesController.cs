@@ -289,7 +289,7 @@ namespace DailyWorkReport.Controllers
                 ws.RangeUsed()?.SetAutoFilter();
                 ws.Columns().AdjustToContents();
 
-                using var stream = new MemotyStream();
+                using var stream = new MemoryStream();
                 workbook.SaveAs(stream);
 
                 return File(
@@ -308,6 +308,52 @@ namespace DailyWorkReport.Controllers
                 TempData["ImportErrors"] = new[] { "Please select an Excel file." };
                 return RedirectToAction(nameof(Index));
             }
+
+            if (!Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ImportErrors"] = new[] { "Only .xlsx files are supported." };
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (file.Length > MaxImportFileBytes)
+            {
+                TempData["ImportErrors"] = new[] { $"The file is too large (max {MaxImportFileBytes / (1024 * 1024)} MB)." };
+                return RedirectToAction(nameof(Index));
+            }
+
+            var masters = await _context.StandardWorkTimes
+                .Include(x => x.WorkClass)
+                .Include(x => x.Process)
+                .Include(x => x.WorkPattern)
+                .ToDictionaryAsync(x => (x.WorkClass.Name, x.Process.Name, x.WorkPattern.Name));
+
+            var errors = new List<string>();
+            var updates = new List<(StandardWorkTime Entity, decimal? Seconds)>();
+            var seen = new HashSet<(string, string, string)>();
+
+            try
+            {
+                using var input = file.OpenReadStream();
+                using var workbook = new XLWorkbook(input);
+                var ws = workbook.Worksheets.First();
+
+                for (var i = 0; i < ExcelHeaders.Length; i++)
+                {
+                    if (!string.Equals(ws.Cell(i, i + 1).GetString().Trim(), ExcelHeaders[i], StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["ImportErrors"] = new[]
+                        {
+                            $"Invalid header. Expected columns: {string.Join(", ", ExcelHeaders)}. " +
+                            "Please use a file exported from this screen."
+                        };
+                        return RedirectToAction(nameof(Index));
+                    }
+                }
+
+                var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
+            }
+
+
             
         }
 
