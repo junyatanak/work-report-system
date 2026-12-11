@@ -339,7 +339,7 @@ namespace DailyWorkReport.Controllers
 
                 for (var i = 0; i < ExcelHeaders.Length; i++)
                 {
-                    if (!string.Equals(ws.Cell(i, i + 1).GetString().Trim(), ExcelHeaders[i], StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(ws.Cell(1, i + 1).GetString().Trim(), ExcelHeaders[i], StringComparison.OrdinalIgnoreCase))
                     {
                         TempData["ImportErrors"] = new[]
                         {
@@ -351,11 +351,49 @@ namespace DailyWorkReport.Controllers
                 }
 
                 var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
+                for (var r = 2; r <= lastRow; r++)
+                {
+                    var workClass = CodeNormalizer.Normalize(ws.Cell(r, 1).GetString().Trim());
+                    var process = CodeNormalizer.Normalize(ws.Cell(r, 2).GetString().Trim());
+                    var workPattern = CodeNormalizer.Normalize(ws.Cell(r, 3).GetString().Trim());
+
+                    if (workClass.Length == 0 && process.Length == 0 && workPattern.Length == 0 && ws.Cell(r, 4).IsEmpty())
+                    {
+                        continue;                        
+                    }
+
+                    var key = (workClass, process, workPattern);
+                    var label = $"{workClass} / {process} / {workPattern}";
+
+                    if (!masters.TryGetValue(key, out var entity))
+                    {
+                        errors.Add($"Row {r}: combination not found ({label}).");
+                        continue;
+                    }
+                    if (!seen.Add(key))
+                    {
+                        errors.Add($"Row {r}: duplicated combination in the file ({label}).");
+                        continue;
+                    }
+                    if (!TryReadStandardCycleSeconds(ws.Cell(r, 4), out var seconds, out var error))
+                    {
+                        errors.Add($"Row {r}: {error} ({label}).");
+                        continue;
+                    }
+
+                    updates.Add((entity, seconds));
+                }
             }
-
-
-            
+            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException)
+            {
+                TempData["ImportErrors"] = new[] { "The file could not be read as an Excel workbook." };
+                return RedirectToAction(nameof(Index));
+            }
+        
+        
         }
+
+
 
         private bool StandardWorkTimeExists(int id)
         {
