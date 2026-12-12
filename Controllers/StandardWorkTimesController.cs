@@ -389,7 +389,41 @@ namespace DailyWorkReport.Controllers
                 TempData["ImportErrors"] = new[] { "The file could not be read as an Excel workbook." };
                 return RedirectToAction(nameof(Index));
             }
-        
+
+            if (errors.Count > 0)
+            {
+                var shown = errors.Take(MaxErrorsToShow).ToList();
+                if (errors.Count > MaxErrorsToShow)
+                {
+                    shown.Add($"...and {errors.Count - MaxErrorsToShow} more error(s).");
+                }
+                TempData["ImportErrors"] = shown;
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (updates.Count == 0)
+            {
+                TempData["ImportErrors"] = new[] { "The file contains no data rows."};
+                return RedirectToAction(nameof(Index));
+            }
+
+            foreach (var (entity, seconds) in updates)
+            {
+                entity.StandardCycleSeconds = seconds;
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ImportErrors"] = new[] { "The import failed and no changes were saved. Please try again." };
+                return RedirectToAction(nameof(Index));
+            }
+
+            TempData["ImportSuccess"] = $"{updates.Count} row(s) updated.";
+            return RedirectToAction(nameof(Index));        
         
         }
 
@@ -410,6 +444,44 @@ namespace DailyWorkReport.Controllers
                 x.ProcessId == processId &&
                 x.WorkPatternId == workPatternId &&
                 (!excludeId.HasValue || x.Id != excludeId.Value));
+        }
+
+        private static bool TryReadStandardCycleSeconds(IXLCell cell, out decimal? seconds, out string error)
+        {
+            seconds = null;
+            error = string.Empty;
+
+            if (cell.IsEmpty() || string.IsNullOrWhiteSpace(cell.GetString()))
+            {
+                return true;
+            }
+
+            decimal pcsPerHour;
+            if (cell.DataType == XLDataType.Number)
+            {
+                pcsPerHour = (decimal)cell.GetDouble();
+            }
+            else if (!decimal.TryParse(cell.GetString().Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out pcsPerHour))
+            {
+                error = "PcsPerHour is not a valid number";
+                return false;
+            }
+
+            if (pcsPerHour <= 0)
+            {
+                error = "PcsPerHour must be greater than 0";
+                return false;
+            }
+
+            var converted = StandardWorkTimeConverter.ToStandardCycleSeconds(pcsPerHour);
+            if (converted is null or > 9_999_999.99m)
+            {
+                error = "PcsPerHour is too small";
+                return false;
+            }
+
+            seconds = converted;
+            return true;
         }
         
     }
