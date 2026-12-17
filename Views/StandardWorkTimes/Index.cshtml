@@ -6,9 +6,56 @@
 
 <h1>Standard Work Times</h1>
 
-<p>
-    <a asp-action="Create">Create New</a>
+@if (TempData["ImportSuccess"] is string successMessage)
+{
+    <div class="alert alert-success">
+        @successMessage
+    </div>
+}
+@if (TempData["ImportError"] is IEnumerable<string> importErrors)
+{
+    <div class="alert alert-danger">
+        <strong>Import failed. No data was changed.</strong>
+        <ul class="mb-0">
+            @foreach (var e in importErrors)
+            {
+                <li>@e</li>
+            }
+        </ul>
+    </div>
+}
+
+<p class="d-flex gap-2">
+    <a asp-action="Create" class="btn btn-primary">Create New</a>
+    <a asp-action="ExportExcel" class="btn btn-outline-secondary">Export Excel</a>
+    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#importModal">
+        Import Excel
+    </button>
 </p>
+
+<div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="ImportExcel" method="post" enctype="multipart/form-data" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Import Standard Work Times</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">
+                    Use a file exported from this screen. Only <strong>PcsPerHour</strong> is updated
+                    (values are in pcs/hour; a blank cell clears the value).
+                    Rows not in the file are left unchanged. If any row is invalid, nothing is imported.
+                </p>
+                <input type="file" name="file" accept=".xlsx" class="form-control" required />
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Import</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <table class="table">
     <thead>
         <tr>
