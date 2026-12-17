@@ -299,7 +299,7 @@ namespace DailyWorkReport.Controllers
 
         }
 
-        [HttpGet]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ImportExcel(IFormFile? file)
         {
@@ -407,22 +407,32 @@ namespace DailyWorkReport.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            var changed = 0;
             foreach (var (entity, seconds) in updates)
             {
+                if(entity.StandardCycleSeconds == seconds)
+                {
+                    continue;
+                }
+
                 entity.StandardCycleSeconds = seconds;
+                changed++;
             }
 
-            try
+            if (changed > 0)
             {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException)
-            {
-                TempData["ImportErrors"] = new[] { "The import failed and no changes were saved. Please try again." };
-                return RedirectToAction(nameof(Index));
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    TempData["ImportErrors"] = new[] { "The import failed and no changes were saved. Please try again." };
+                    return RedirectToAction(nameof(Index));
+                }
             }
 
-            TempData["ImportSuccess"] = $"{updates.Count} row(s) updated.";
+            TempData["ImportSuccess"] = $"{changed} row(s) updated, {updates.Count - changed} row(s) unchanged.";
             return RedirectToAction(nameof(Index));        
         
         }
