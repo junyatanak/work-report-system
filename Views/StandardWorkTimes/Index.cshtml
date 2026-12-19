@@ -12,7 +12,7 @@
         @successMessage
     </div>
 }
-@if (TempData["ImportError"] is IEnumerable<string> importErrors)
+@if (TempData["ImportErrors"] is IEnumerable<string> importErrors)
 {
     <div class="alert alert-danger">
         <strong>Import failed. No data was changed.</strong>
